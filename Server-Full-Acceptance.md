@@ -21,8 +21,6 @@ Most steps take minutes. Two steps take hours or days, and their duration depend
 | **Surface scan** | SMART long self-test (step 10.2) | Hours: **1 pass** over each disk, see below |
 | **Burn-in** (optional, destructive) | badblocks or fio write + verify (step 9) | Hours to days: **2 passes per pattern**, see below |
 
-Installing the tools, setting up monitoring and the cleanup take a few minutes each.
-
 ### Estimating the long steps
 
 - **Rule of thumb:** a hard disk reads or writes about **1 TB per 1.5 hours** (around 180 MB/s averaged over the whole surface: faster at the start of the disk, slower at the end). SATA SSDs are about 3 times faster, NVMe 10 times or more.
@@ -280,7 +278,6 @@ diff <(grep -E '=====|Reallocated_Sector|Current_Pending|Offline_Uncorrect|Repor
 Recommended even without the burn-in: it reads every sector once, so it catches surface defects the quick SMART check can't see.
 
 ```bash
-apt-get install --no-install-recommends smartmontools
 for d in /dev/sd?; do smartctl -t long $d; done
 smartctl -c /dev/sda | grep -A1 'Extended self-test'     # the disk's own duration estimate
 # later, when finished:
@@ -310,7 +307,11 @@ bash yabs.sh -g -n -r | tee "$R/yabs.txt"            # inside the tmux session f
 - It uses Debian's fio and iperf3 from step 2. The iperf3 test servers see your IP and the test traffic. Even with `-n`, YABS also pings `ipv4.google.com` and `ipv6.google.com` to detect IPv4/IPv6 (and, if ping is blocked, fetches `icanhazip.com` over plain HTTP); nothing else leaves the server.
 
 **Check:**
-- Disk: the 1M block results should be roughly "single-disk speed x number of disks" for RAID0, minus some overhead.
+- Disk: compare the 1M block results with one disk's speed from step 8 (N = number of disks in the array). Roughly, minus some overhead:
+  - RAID0: N times one disk.
+  - RAID1: about one disk for writes; reads can go higher, up to N times.
+  - RAID10: about N/2 times one disk for writes, up to N times for reads.
+  - RAID5 / RAID6: reads up to N-1 / N-2 times one disk; writes clearly lower, because every write also updates parity.
 - Network: with `-r`, YABS only tests London, New York and Singapore. On a 10 Gbit port, expect several Gbit/s to the closest of them; the distant ones always show less because of latency. One low result alone isn't conclusive; consistently low results to the closest server are.
 
 ## 12. Verdict checklist
@@ -350,7 +351,7 @@ systemctl restart smartd
 ```bash
 rm -rf /root/sick /srv/data/yabs-run /srv/yabs-run
 # optional, if you don't want the test tools anymore (keep smartmontools):
-apt-get purge fio iperf3 && apt-get autoremove --purge
+apt-get purge fio iperf3 lshw nvme-cli jq lm-sensors && apt-get autoremove --purge
 ```
 
 Copy `$R` (`/root/acceptance/<hostname>-<date>`) to your PC before reinstalling or wiping the server: it's the server's health baseline for later comparisons.

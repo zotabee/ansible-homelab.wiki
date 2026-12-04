@@ -38,7 +38,7 @@ Removes what the quick check created and keeps the two reports (`/root/sick-repo
 cd /root && rm -rf /root/sick /srv/yabs-run
 # optional: remove test tools you don't need anymore. Check first that they weren't already
 # installed before (grep the date in /var/log/apt/history.log). Keep smartmontools for disk monitoring.
-apt-get purge fio iperf3 && apt-get autoremove --purge
+apt-get purge fio iperf3 lshw nvme-cli jq lm-sensors && apt-get autoremove --purge
 ```
 
 Copy both reports to your PC: they're the server's first health and speed baseline.
