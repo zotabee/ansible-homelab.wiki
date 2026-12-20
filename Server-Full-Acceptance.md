@@ -70,7 +70,7 @@ Older or slower disks (5400 rpm, SMR) take longer; treat these as minimums.
 
 - **The long steps run inside tmux.** memtester, stress-ng and the burn-in take from half an hour to days. If the SSH session drops outside tmux, the test stops and can leave large temp files behind. Their blocks start tmux themselves on their last line, so each block can still be pasted whole; reattach later with `tmux attach -t <name>` (the name is in the block). Everything else, YABS included (5 to 15 minutes), runs without tmux: if SSH drops, run it again.
   ```bash
-  apt-get install --no-install-recommends tmux
+  apt-get install -y --no-install-recommends tmux
   ```
   In tmux, scroll with `Ctrl+b` then `[` (PgUp/PgDn, `q` to leave).
 - **Keep every output.** Create one folder per server and save each result there. It's your evidence if you need to ask the provider for a disk swap.
@@ -86,14 +86,14 @@ Older or slower disks (5400 rpm, SMR) take longer; treat these as minimums.
 
 ```bash
 apt-get update
-apt-get install --no-install-recommends smartmontools fio iperf3 ethtool dmidecode pciutils ca-certificates git curl lshw nvme-cli jq lm-sensors
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends smartmontools fio iperf3 ethtool dmidecode pciutils ca-certificates git curl lshw nvme-cli jq lm-sensors
 # only if the disks use (or will use) Linux software RAID:
-apt-get install --no-install-recommends mdadm
+apt-get install -y --no-install-recommends mdadm
 # for step 9 (memory and CPU):
-apt-get install --no-install-recommends rasdaemon memtester stress-ng
+apt-get install -y --no-install-recommends rasdaemon memtester stress-ng
 ```
 
-When iperf3 asks whether to start it as a daemon, answer **No**.
+`-y` and `DEBIAN_FRONTEND=noninteractive` mean apt asks nothing, so the block can be pasted whole. iperf3's question (start it as a daemon?) then gets its default answer, **No**: nothing runs in the background.
 
 | Package | What it's for |
 |---|---|
@@ -480,7 +480,18 @@ systemctl restart smartd
 
 ```bash
 rm -rf /root/sick /srv/data/yabs-run /srv/yabs-run
-# optional, if you don't want the test tools anymore (keep smartmontools and rasdaemon):
+```
+
+Optional: remove the test tools. Do this only for tools this procedure installed, not for tools the server already had (on a server in use, something may need them). First check when apt installed each one:
+
+```bash
+# earliest date apt installed each tool; "not in apt history" = came with the OS image (or isn't installed): leave it out of the purge
+for p in fio iperf3 jq lshw nvme-cli lm-sensors memtester stress-ng; do d=$(zgrep -h -B4 -E "^Install:.*\b$p:[a-z0-9]+ " /var/log/apt/history.log* | grep '^Start-Date' | sed 's/Start-Date: //' | sort | head -1); echo "$p: ${d:-not in apt history}"; done
+```
+
+Purge only the tools whose date is the day you ran step 2 (drop the others from the line). Before answering `Y`, read the `will be REMOVED` list: it must only show these tools and their libraries. Keep smartmontools and rasdaemon for disk and memory monitoring.
+
+```bash
 apt-get purge fio iperf3 lshw nvme-cli jq lm-sensors memtester stress-ng && apt-get autoremove --purge
 ```
 
@@ -497,7 +508,7 @@ Most providers offer a **rescue system**: the server boots a small Linux from th
   cat /etc/os-release
   for t in smartctl badblocks fio mdadm tmux wipefs lsblk; do command -v $t >/dev/null || echo "missing: $t"; done
   ```
-  On a Debian-based rescue system, install what's missing with `apt-get update && apt-get install --no-install-recommends smartmontools e2fsprogs fio mdadm tmux` (badblocks is in e2fsprogs). On other systems, use their package manager or ask the provider.
+  On a Debian-based rescue system, install what's missing with `apt-get update && apt-get install -y --no-install-recommends smartmontools e2fsprogs fio mdadm tmux` (badblocks is in e2fsprogs). On other systems, use their package manager or ask the provider.
 - **Stop arrays before writing to their disks.** The rescue system may assemble the existing software RAID arrays at boot. Check and stop them, then run the check of step 11.1:
   ```bash
   cat /proc/mdstat

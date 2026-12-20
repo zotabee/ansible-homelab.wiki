@@ -10,7 +10,8 @@ For proof before installing (every value compared with the order, hardware/softw
 ## Run it
 
 ```bash
-apt-get update && apt-get install --no-install-recommends smartmontools fio iperf3 ethtool dmidecode pciutils ca-certificates git curl tmux lshw nvme-cli jq lm-sensors
+# -y and noninteractive: no questions, so the whole block can be pasted at once (iperf3's "start as a daemon?" gets its default: No)
+apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends smartmontools fio iperf3 ethtool dmidecode pciutils ca-certificates git curl lshw nvme-cli jq lm-sensors
 
 # SICK (third-party script): hardware + disk health report, read-only (about 1 minute)
 # --no-install: SICK installs nothing itself (the apt line above has what it uses) · --color: keep colors through tee
@@ -26,7 +27,7 @@ dmesg -T | grep -E 'SATA link up'
 dmesg -T | grep -iE 'mce|machine check|hardware error|clock throttled'
 
 # ECC memory error counters (seconds; only meaningful with ECC memory)
-apt-get install --no-install-recommends rasdaemon && systemctl enable --now rasdaemon
+apt-get install -y --no-install-recommends rasdaemon && systemctl enable --now rasdaemon
 ras-mc-ctl --status; ras-mc-ctl --error-count
 
 # YABS (third-party script): disk speed (fio) + network speed (iperf3), 5 to 15 minutes
@@ -60,8 +61,18 @@ Removes what the quick check created and keeps the two reports (`/root/sick-repo
 
 ```bash
 cd /root && rm -rf /root/sick /srv/yabs-run
-# optional: remove test tools you don't need anymore. Check first that they weren't already
-# installed before (grep the date in /var/log/apt/history.log). Keep smartmontools and rasdaemon for disk and memory monitoring.
+```
+
+Optional: remove the test tools. Do this only for tools the quick check installed, not for tools the server already had (on a server in use, something may need them). First check when apt installed each one:
+
+```bash
+# earliest date apt installed each tool; "not in apt history" = came with the OS image (or isn't installed): leave it out of the purge
+for p in fio iperf3 jq lshw nvme-cli lm-sensors; do d=$(zgrep -h -B4 -E "^Install:.*\b$p:[a-z0-9]+ " /var/log/apt/history.log* | grep '^Start-Date' | sed 's/Start-Date: //' | sort | head -1); echo "$p: ${d:-not in apt history}"; done
+```
+
+Purge only the tools whose date is the day you ran the quick check (drop the others from the line). Before answering `Y`, read the `will be REMOVED` list: it must only show these tools and their libraries. Keep smartmontools and rasdaemon for disk and memory monitoring.
+
+```bash
 apt-get purge fio iperf3 lshw nvme-cli jq lm-sensors && apt-get autoremove --purge
 ```
 
