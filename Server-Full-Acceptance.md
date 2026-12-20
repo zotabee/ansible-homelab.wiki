@@ -118,12 +118,12 @@ apt-get install -y --no-install-recommends rasdaemon memtester stress-ng
 ### Quick commands
 
 ```bash
-lscpu | grep -E 'Model name|^CPU\(s\)|Thread|Socket'          | tee cpu.txt
-free -g                                                         | tee ram.txt
+lscpu | grep -E 'Model name|^CPU\(s\)|Thread|Socket'  | tee cpu.txt
+free -g                                               | tee ram.txt
 dmidecode -t memory | grep -E 'Size|Type:|Speed|Part Number|Locator|Error Correction' | grep -v 'No Module' | tee dimms.txt
 dmidecode -t baseboard -t bios | grep -E 'Manufacturer|Product|Version|Release' | tee board.txt
-lsblk -d -o NAME,MODEL,SERIAL,TRAN,SIZE,ROTA                   | tee disks.txt
-lspci | grep -iE 'ethernet|raid|sas|sata|nvme'                  | tee pci.txt
+lsblk -d -o NAME,MODEL,SERIAL,TRAN,SIZE,ROTA          | tee disks.txt
+lspci | grep -iE 'ethernet|raid|sas|sata|nvme'        | tee pci.txt
 ```
 
 ### Full report with SICK (read-only, no network)
@@ -195,8 +195,8 @@ Notes:
 Only if the provider delivered the disks in a Linux software RAID (mdadm):
 
 ```bash
-cat /proc/mdstat                               | tee mdstat.txt
-for md in /dev/md?*; do mdadm --detail $md; done | tee mdadm-detail.txt
+cat /proc/mdstat                                  | tee mdstat.txt
+for md in /dev/md?*; do mdadm --detail $md; done  | tee mdadm-detail.txt
 ```
 
 **Check:** `State : clean` (or `active`), all members `active sync`, no `degraded`, no `faulty`, no `recovering`/`resync` in progress. An array still resyncing gives poor benchmark results: wait until it's finished before step 14.
@@ -206,11 +206,11 @@ Also note **which RAID level holds what** (`Raid Level` in each `mdadm --detail`
 ## 7. Network card
 
 ```bash
-ip -br link                                    # find the interface name, for example eno1 or enp1s0f0
-IF=eno1                                        # replace with yours
-ethtool $IF | grep -E 'Speed|Duplex|Link detected' | tee nic.txt
-ethtool -i $IF | grep -E 'driver|firmware'      | tee -a nic.txt
-ethtool -S $IF | grep -iE 'err|drop|crc|miss'   | grep -v ': 0$' | tee nic-errors.txt
+ip -br link                                                     # find the interface name, for example eno1 or enp1s0f0
+IF=eno1                                                         # replace with yours
+ethtool $IF | grep -E 'Speed|Duplex|Link detected'              | tee nic.txt
+ethtool -i $IF | grep -E 'driver|firmware'                      | tee -a nic.txt
+ethtool -S $IF | grep -iE 'err|drop|crc|miss' | grep -v ': 0$'  | tee nic-errors.txt
 ```
 
 **Check:** `Speed` matches the order (10 Gbit = `10000Mb/s`), `Duplex: Full`, `Link detected: yes`. The last command should print nothing (all error counters at 0).
@@ -247,8 +247,8 @@ Servers with ECC memory correct single-bit errors silently. A few corrected erro
 
 ```bash
 systemctl enable --now rasdaemon
-ras-mc-ctl --status          | tee ecc.txt     # "drivers are loaded" = Linux can read the memory controller's error counters
-ras-mc-ctl --error-count     | tee -a ecc.txt  # corrected (CE) and uncorrected (UE) errors per memory module (some drivers count per rank)
+ras-mc-ctl --status       | tee ecc.txt     # "drivers are loaded" = Linux can read the memory controller's error counters
+ras-mc-ctl --error-count  | tee -a ecc.txt  # corrected (CE) and uncorrected (UE) errors per memory module (some drivers count per rank)
 ```
 
 **Check:** `drivers are loaded`, and every `CE` and `UE` count is **0**. A loaded driver alone doesn't prove ECC is active: `Error Correction Type` in step 3 does. If the drivers are not loaded, either the memory is not ECC (step 3), ECC is off in the BIOS, or the board has no Linux EDAC driver: then only machine checks in step 8 will show memory errors. Run `ras-mc-ctl --error-count` again after steps 9.2 and 9.3.
@@ -260,8 +260,8 @@ These commands are for rasdaemon 0.8, the version in Debian 13 and Ubuntu 26.04.
 memtester runs inside Linux, so it only tests memory that is free: leave room for the OS. It's a good complement to the ECC counters, not a full replacement for a boot-time memory test (some providers offer a memtest86+ boot in their rescue menu).
 
 ```bash
-apt-get install -y --no-install-recommends tmux memtester   # already there if you ran steps 1 and 2
-free -g                                        # note the "available" column
+apt-get install -y --no-install-recommends tmux memtester  # already there if you ran steps 1 and 2
+free -g                                                    # note the "available" column
 # replace 28G with ~90 % of "available" ("1" = one loop); runs in its own tmux session (reattach: tmux attach -t memtest)
 # 2>&1: memtester prints its FAILURE lines on stderr, which tee alone wouldn't save
 tmux new -s memtest "memtester 28G 1 2>&1 | tee $R/memtester.txt; echo; echo 'Done: press Enter to close'; read _"
@@ -314,9 +314,9 @@ Do this for **each** disk you plan to test. Replace `sdX`.
 
 ```bash
 D=/dev/sdX
-findmnt -no SOURCE /                           # the disk holding the running OS: NEVER test this one
-lsblk -f $D                                    # nothing may be mounted (MOUNTPOINTS column empty)
-wipefs -n $D                                   # -n = only lists signatures, writes nothing
+findmnt -no SOURCE /  # the disk holding the running OS: NEVER test this one
+lsblk -f $D           # nothing may be mounted (MOUNTPOINTS column empty)
+wipefs -n $D          # -n = only lists signatures, writes nothing
 grep -q "$(basename $D)" /proc/mdstat && echo "PART OF A RUNNING mdadm ARRAY: STOP"
 findmnt | grep -q "$D" && echo "MOUNTED: STOP"
 ```
@@ -390,8 +390,8 @@ The test runs inside the disk: you can close the session and come back. Avoid he
 Run this once the server has the layout it will really use (RAID level, partitions, filesystems), **before** copying any data: a wrong choice is still free to fix.
 
 ```bash
-lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS             | tee "$R/layout.txt"
-findmnt -t ext4,xfs,btrfs -o TARGET,SOURCE,FSTYPE,OPTIONS | tee -a "$R/layout.txt"
+lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS                 | tee "$R/layout.txt"
+findmnt -t ext4,xfs,btrfs -o TARGET,SOURCE,FSTYPE,OPTIONS  | tee -a "$R/layout.txt"
 for md in /dev/md?*; do mdadm --detail $md | grep -E '^/dev|Raid Level|Array Size|Raid Devices|Chunk Size|State :'; done | tee -a "$R/layout.txt"
 ```
 
