@@ -32,8 +32,7 @@ ras-mc-ctl --status; ras-mc-ctl --error-count
 # YABS (third-party script): disk speed (fio) + network speed (iperf3), 5 to 15 minutes
 # writes ~2 GB of test files in the current directory: run it from a directory on the disk/array to test
 # -g: no Geekbench (it uploads results) · -n: no IP lookups · -r: reduced network test (fewer iperf3 servers)
-# inside tmux, so a dropped SSH session doesn't kill it (reattach with: tmux attach -t accept)
-tmux new -s accept
+# keep the SSH session open meanwhile; if it drops, delete /srv/yabs-run and run these lines again
 mkdir -p /srv/yabs-run && cd /srv/yabs-run
 curl -fsSL -o yabs.sh https://raw.githubusercontent.com/masonr/yet-another-bench-script/master/yabs.sh
 bash yabs.sh -g -n -r | tee /root/yabs-report.txt
@@ -42,7 +41,7 @@ bash yabs.sh -g -n -r | tee /root/yabs-report.txt
 Notes:
 - `--color` keeps SICK's colors although its output goes through `tee` (without it, SICK turns colors off when it doesn't write straight to a terminal). The saved report then holds color codes: view it with `less -R /root/sick-report.txt` or `cat`, not a text editor.
 - SICK's section frames have a fixed width and wider tables stick out of them: that's SICK's layout, not a terminal or locale problem.
-- The short commands don't need tmux; only YABS runs inside it. In tmux the mouse wheel doesn't scroll by default: run `tmux set -g mouse on` once in the session (hold Shift while selecting to copy to your PC's clipboard), or use `Ctrl+b` then `[` (PgUp/PgDn, `q` to leave).
+- Nothing on this page needs tmux: the longest step, YABS, takes 5 to 15 minutes, and if SSH drops you just run it again. Each block can be pasted whole. (tmux is only used for the multi-hour steps of the [full acceptance procedure](Server-Full-Acceptance).)
 
 Pass:
 - CPU, RAM, disks and port speed match the order.

@@ -68,13 +68,11 @@ Older or slower disks (5400 rpm, SMR) take longer; treat these as minimums.
 
 ## 1. Before you start
 
-- **Run the long steps inside tmux.** Several steps take hours or days (YABS, memtester, stress-ng, the burn-in). If the SSH session drops outside tmux, the test stops and can leave large temp files behind. The short commands (seconds to a minute) don't need it: if SSH drops, run them again.
+- **The long steps run inside tmux.** memtester, stress-ng and the burn-in take from half an hour to days. If the SSH session drops outside tmux, the test stops and can leave large temp files behind. Their blocks start tmux themselves on their last line, so each block can still be pasted whole; reattach later with `tmux attach -t <name>` (the name is in the block). Everything else, YABS included (5 to 15 minutes), runs without tmux: if SSH drops, run it again.
   ```bash
   apt-get install --no-install-recommends tmux
-  tmux new -s accept          # reattach later with: tmux attach -t accept
-  tmux set -g mouse on        # optional: scroll with the mouse wheel (hold Shift while selecting to copy to your PC)
   ```
-  Without the mouse option, scroll with `Ctrl+b` then `[` (PgUp/PgDn, `q` to leave).
+  In tmux, scroll with `Ctrl+b` then `[` (PgUp/PgDn, `q` to leave).
 - **Keep every output.** Create one folder per server and save each result there. It's your evidence if you need to ask the provider for a disk swap.
   ```bash
   R=/root/acceptance/$(hostname)-$(date +%F); mkdir -p "$R"; cd "$R"
@@ -262,9 +260,9 @@ These commands are for rasdaemon 0.8, the version in Debian 13 and Ubuntu 26.04.
 memtester runs inside Linux, so it only tests memory that is free: leave room for the OS. It's a good complement to the ECC counters, not a full replacement for a boot-time memory test (some providers offer a memtest86+ boot in their rescue menu).
 
 ```bash
-tmux new -s accept                             # or reattach: tmux attach -t accept (then set R again, see step 1)
 free -g                                        # note the "available" column
-memtester 28G 1 | tee "$R/memtester.txt"       # replace 28G with ~90 % of "available"; "1" = one loop
+# replace 28G with ~90 % of "available" ("1" = one loop); runs in its own tmux session (reattach: tmux attach -t memtest)
+tmux new -s memtest "memtester 28G 1 | tee $R/memtester.txt; echo; echo 'Done: press Enter to close'; read _"
 ```
 
 - One loop over a large amount of RAM can take one hour or more. Start with `memtester 2G 1` to see how long 2 GB takes on this server, then multiply.
@@ -277,12 +275,9 @@ memtester 28G 1 | tee "$R/memtester.txt"       # replace 28G with ~90 % of "avai
 Puts every core under full load while you watch the temperatures. It catches a bad cooler, a fan that doesn't spin up, or a CPU that throttles.
 
 ```bash
-tmux new -s accept                             # or reattach: tmux attach -t accept (then set R again, see step 1)
-sensors | tee sensors-idle.txt
-stress-ng --cpu 0 --cpu-method matrixprod --timeout 30m --metrics-brief | tee "$R/stress-ng.txt" &
-sleep 1500; sensors | tee sensors-load.txt     # temperatures after ~25 minutes of load
-wait
-dmesg -T | grep -iE 'clock throttled|mce|machine check|hardware error'
+# all in its own tmux session (reattach: tmux attach -t stress); about 30 minutes; press Enter at the end to close it
+# order: idle temperatures, 30 min full load, temperatures after ~25 min, then the kernel log check
+tmux new -s stress "sensors | tee $R/sensors-idle.txt; stress-ng --cpu 0 --cpu-method matrixprod --timeout 30m --metrics-brief | tee $R/stress-ng.txt & sleep 1500; sensors | tee $R/sensors-load.txt; wait; dmesg -T | grep -iE 'clock throttled|mce|machine check|hardware error'; echo; echo 'Done: press Enter to close'; read _"
 ```
 
 **Check:** stress-ng finishes without errors, CPU temperatures under load stay well below the `crit` value `sensors` prints (for most server CPUs, under ~85 °C), and the last command prints nothing new (no throttling, no machine checks).
@@ -333,8 +328,11 @@ Only continue if all of the above show the disk is unused.
 Writes patterns over the whole disk and reads them back.
 
 ```bash
-# one disk per tmux window, all disks can run in parallel
-badblocks -wsv -b 4096 -t random -o "$R/badblocks-$(basename $D).txt" $D
+# per disk, right after its 11.1 check (same $D): starts badblocks in its own background tmux session bb-sdX
+# all disks can run in parallel: repeat 11.1 + this line for each disk
+tmux new -d -s "bb-$(basename $D)" "badblocks -wsv -b 4096 -t random -o $R/badblocks-$(basename $D).txt $D; echo; echo 'Done: press Enter to close'; read _"
+tmux ls                                        # one bb-sdX line per running disk
+# watch one: tmux attach -t bb-sdX (leave it running with Ctrl+b then d)
 ```
 
 - `-b 4096` is **required** for disks over ~4 TB, and `-b 8192` for disks of 18 TB and more (badblocks counts blocks in 32 bits and refuses larger disks with a smaller block size).
@@ -417,11 +415,10 @@ Run this **after** step 13 (the layout the server will really use), and **before
 Takes about 5 to 15 minutes.
 
 ```bash
-tmux new -s accept                              # or reattach: tmux attach -t accept (then set R again, see step 1)
 df -h /srv/data                                 # replace with a mount on the array, well over 2 GiB free
 mkdir -p /srv/data/yabs-run && cd /srv/data/yabs-run
 curl -fsSL -o yabs.sh https://raw.githubusercontent.com/masonr/yet-another-bench-script/master/yabs.sh
-bash yabs.sh -g -n -r | tee "$R/yabs.txt"
+bash yabs.sh -g -n -r | tee "$R/yabs.txt"            # keep SSH open meanwhile; if it drops, run these lines again
 ```
 
 - `-g`: no Geekbench (it uploads and publishes results).
