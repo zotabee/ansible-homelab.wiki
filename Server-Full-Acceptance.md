@@ -68,11 +68,13 @@ Older or slower disks (5400 rpm, SMR) take longer; treat these as minimums.
 
 ## 1. Before you start
 
-- **Work inside tmux.** Several steps take hours or days. If the SSH session drops outside tmux, the test stops and can leave large temp files behind.
+- **Run the long steps inside tmux.** Several steps take hours or days (YABS, memtester, stress-ng, the burn-in). If the SSH session drops outside tmux, the test stops and can leave large temp files behind. The short commands (seconds to a minute) don't need it: if SSH drops, run them again.
   ```bash
   apt-get install --no-install-recommends tmux
   tmux new -s accept          # reattach later with: tmux attach -t accept
+  tmux set -g mouse on        # optional: scroll with the mouse wheel (hold Shift while selecting to copy to your PC)
   ```
+  Without the mouse option, scroll with `Ctrl+b` then `[` (PgUp/PgDn, `q` to leave).
 - **Keep every output.** Create one folder per server and save each result there. It's your evidence if you need to ask the provider for a disk swap.
   ```bash
   R=/root/acceptance/$(hostname)-$(date +%F); mkdir -p "$R"; cd "$R"
@@ -132,10 +134,11 @@ SICK collects all of the above plus SMART, RAID members (including disks behind 
 
 ```bash
 git clone --depth 1 https://github.com/Yuri-NagaSaki/SICK /root/sick
-bash /root/sick/hardware_info.sh --no-install --no-clear | tee "$R/sick.txt"
+bash /root/sick/hardware_info.sh --no-install --no-clear --color | tee "$R/sick.txt"
 ```
 
 - `--no-install`: SICK never installs anything itself; step 2 installs everything it uses.
+- `--color`: keeps the colors although the output goes through `tee`. The saved file then holds color codes: view it with `less -R` or `cat`, not a text editor. SICK's section frames have a fixed width and wider tables stick out of them: that's SICK's layout, not a terminal problem.
 - The report contains the hostname, serial numbers and array IDs. Don't post it publicly as is.
 
 **Check:** CPU model, RAM total and per-stick sizes, disk count and sizes, network card model all match the order. If the order says ECC memory, `Error Correction Type` in dimms.txt must say an ECC type (for example `Single-bit ECC` or `Multi-bit ECC`), not `None`.

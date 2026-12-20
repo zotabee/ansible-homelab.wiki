@@ -11,11 +11,10 @@ For proof before installing (every value compared with the order, hardware/softw
 
 ```bash
 apt-get update && apt-get install --no-install-recommends smartmontools fio iperf3 ethtool dmidecode pciutils ca-certificates git curl tmux lshw nvme-cli jq lm-sensors
-tmux new -s accept
 
 # hardware + disk health report (about 1 minute)
 git clone --depth 1 https://github.com/Yuri-NagaSaki/SICK /root/sick
-bash /root/sick/hardware_info.sh --no-install --no-clear | tee /root/sick-report.txt
+bash /root/sick/hardware_info.sh --no-install --no-clear --color | tee /root/sick-report.txt
 
 # the SMART values that matter, per disk (seconds)
 for d in /dev/sd? /dev/nvme?n1; do [ -e "$d" ] || continue; echo "== $d"; smartctl -A $d | grep -E 'Reallocated_Sector|Current_Pending|Offline_Uncorrect|Reported_Uncorrect|UDMA_CRC|Power_On_Hours|Critical Warning|Media and Data|Power On Hours'; smartctl -i $d | grep 'SATA Version'; smartctl -g wcache $d | grep -i 'write cache'; smartctl -l error $d | grep -E 'No Errors Logged|ATA Error Count|Error Information'; done
@@ -30,10 +29,17 @@ apt-get install --no-install-recommends rasdaemon && systemctl enable --now rasd
 ras-mc-ctl --status; ras-mc-ctl --error-count
 
 # disk and network speed (5 to 15 minutes), from a directory on the disk/array to test
+# inside tmux, so a dropped SSH session doesn't kill it (reattach with: tmux attach -t accept)
+tmux new -s accept
 mkdir -p /srv/yabs-run && cd /srv/yabs-run
 curl -fsSL -o yabs.sh https://raw.githubusercontent.com/masonr/yet-another-bench-script/master/yabs.sh
 bash yabs.sh -g -n -r | tee /root/yabs-report.txt
 ```
+
+Notes:
+- `--color` keeps SICK's colors although its output goes through `tee` (without it, SICK turns colors off when it doesn't write straight to a terminal). The saved report then holds color codes: view it with `less -R /root/sick-report.txt` or `cat`, not a text editor.
+- SICK's section frames have a fixed width and wider tables stick out of them: that's SICK's layout, not a terminal or locale problem.
+- The short commands don't need tmux; only YABS runs inside it. In tmux the mouse wheel doesn't scroll by default: run `tmux set -g mouse on` once in the session (hold Shift while selecting to copy to your PC's clipboard), or use `Ctrl+b` then `[` (PgUp/PgDn, `q` to leave).
 
 Pass:
 - CPU, RAM, disks and port speed match the order.
