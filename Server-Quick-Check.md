@@ -12,7 +12,8 @@ For proof before installing (every value compared with the order, hardware/softw
 ```bash
 apt-get update && apt-get install --no-install-recommends smartmontools fio iperf3 ethtool dmidecode pciutils ca-certificates git curl tmux lshw nvme-cli jq lm-sensors
 
-# hardware + disk health report (about 1 minute)
+# SICK (third-party script): hardware + disk health report, read-only (about 1 minute)
+# --no-install: SICK installs nothing itself (the apt line above has what it uses) · --color: keep colors through tee
 git clone --depth 1 https://github.com/Yuri-NagaSaki/SICK /root/sick
 bash /root/sick/hardware_info.sh --no-install --no-clear --color | tee /root/sick-report.txt
 
@@ -28,7 +29,9 @@ dmesg -T | grep -iE 'mce|machine check|hardware error|clock throttled'
 apt-get install --no-install-recommends rasdaemon && systemctl enable --now rasdaemon
 ras-mc-ctl --status; ras-mc-ctl --error-count
 
-# disk and network speed (5 to 15 minutes), from a directory on the disk/array to test
+# YABS (third-party script): disk speed (fio) + network speed (iperf3), 5 to 15 minutes
+# writes ~2 GB of test files in the current directory: run it from a directory on the disk/array to test
+# -g: no Geekbench (it uploads results) · -n: no IP lookups · -r: reduced network test (fewer iperf3 servers)
 # inside tmux, so a dropped SSH session doesn't kill it (reattach with: tmux attach -t accept)
 tmux new -s accept
 mkdir -p /srv/yabs-run && cd /srv/yabs-run
