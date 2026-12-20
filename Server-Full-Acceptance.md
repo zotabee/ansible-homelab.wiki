@@ -260,9 +260,11 @@ These commands are for rasdaemon 0.8, the version in Debian 13 and Ubuntu 26.04.
 memtester runs inside Linux, so it only tests memory that is free: leave room for the OS. It's a good complement to the ECC counters, not a full replacement for a boot-time memory test (some providers offer a memtest86+ boot in their rescue menu).
 
 ```bash
+apt-get install -y --no-install-recommends tmux memtester   # already there if you ran steps 1 and 2
 free -g                                        # note the "available" column
 # replace 28G with ~90 % of "available" ("1" = one loop); runs in its own tmux session (reattach: tmux attach -t memtest)
-tmux new -s memtest "memtester 28G 1 | tee $R/memtester.txt; echo; echo 'Done: press Enter to close'; read _"
+# 2>&1: memtester prints its FAILURE lines on stderr, which tee alone wouldn't save
+tmux new -s memtest "memtester 28G 1 2>&1 | tee $R/memtester.txt; echo; echo 'Done: press Enter to close'; read _"
 ```
 
 - One loop over a large amount of RAM can take one hour or more. Start with `memtester 2G 1` to see how long 2 GB takes on this server, then multiply.
@@ -275,6 +277,7 @@ tmux new -s memtest "memtester 28G 1 | tee $R/memtester.txt; echo; echo 'Done: p
 Puts every core under full load while you watch the temperatures. It catches a bad cooler, a fan that doesn't spin up, or a CPU that throttles.
 
 ```bash
+apt-get install -y --no-install-recommends tmux stress-ng lm-sensors   # already there if you ran steps 1 and 2
 # all in its own tmux session (reattach: tmux attach -t stress); about 30 minutes; press Enter at the end to close it
 # order: idle temperatures, 30 min full load, temperatures after ~25 min, then the kernel log check
 tmux new -s stress "sensors | tee $R/sensors-idle.txt; stress-ng --cpu 0 --cpu-method matrixprod --timeout 30m --metrics-brief | tee $R/stress-ng.txt & sleep 1500; sensors | tee $R/sensors-load.txt; wait; dmesg -T | grep -iE 'clock throttled|mce|machine check|hardware error'; echo; echo 'Done: press Enter to close'; read _"
