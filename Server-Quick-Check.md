@@ -42,7 +42,6 @@ bash yabs.sh -g -n -r | tee /root/yabs-report.txt
 Notes:
 - `--color` keeps SICK's colors although its output goes through `tee` (without it, SICK turns colors off when it doesn't write straight to a terminal). The saved report then holds color codes: view it with `less -R /root/sick-report.txt` or `cat`, not a text editor.
 - SICK's section frames have a fixed width and wider tables stick out of them: that's SICK's layout, not a terminal or locale problem.
-- Nothing on this page needs tmux: the longest step, YABS, takes 5 to 15 minutes, and if SSH drops you just run it again. Each block can be pasted whole. (tmux is only used for the multi-hour steps of the [full acceptance procedure](Server-Full-Acceptance).)
 
 Pass:
 - CPU, RAM, disks and port speed match the order.
