@@ -231,7 +231,7 @@ dmesg -T | grep -iE 'ata[0-9]+.*(error|failed|exception|hard resetting|frozen)|i
 # negotiated SATA link speed per port, as the kernel saw it at boot
 dmesg -T | grep -E 'SATA link up' | tee sata-links.txt
 # hardware errors: memory (EDAC), machine checks (MCE), CPU throttling
-dmesg -T | grep -iE 'EDAC|mce|machine check|hardware error|throttl' | tee kernel-hw-errors.txt
+dmesg -T | grep -iE 'EDAC|mce|machine check|hardware error|clock throttled' | tee kernel-hw-errors.txt
 ```
 
 **Check:**
@@ -280,7 +280,7 @@ sensors | tee sensors-idle.txt
 stress-ng --cpu 0 --cpu-method matrixprod --timeout 30m --metrics-brief | tee "$R/stress-ng.txt" &
 sleep 1500; sensors | tee sensors-load.txt     # temperatures after ~25 minutes of load
 wait
-dmesg -T | grep -iE 'throttl|mce|hardware error'
+dmesg -T | grep -iE 'clock throttled|mce|machine check|hardware error'
 ```
 
 **Check:** stress-ng finishes without errors, CPU temperatures under load stay well below the `crit` value `sensors` prints (for most server CPUs, under ~85 °C), and the last command prints nothing new (no throttling, no machine checks).

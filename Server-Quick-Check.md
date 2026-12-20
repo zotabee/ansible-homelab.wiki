@@ -22,7 +22,7 @@ for d in /dev/sd? /dev/nvme?n1; do [ -e "$d" ] || continue; echo "== $d"; smartc
 # kernel log: disk/link errors, link speeds, hardware errors (seconds)
 dmesg -T | grep -iE 'ata[0-9]+.*(error|failed|exception|hard resetting|frozen)|i/o error|medium error'
 dmesg -T | grep -E 'SATA link up'
-dmesg -T | grep -iE 'mce|machine check|hardware error|throttl'
+dmesg -T | grep -iE 'mce|machine check|hardware error|clock throttled'
 
 # ECC memory error counters (seconds; only meaningful with ECC memory)
 apt-get install --no-install-recommends rasdaemon && systemctl enable --now rasdaemon
