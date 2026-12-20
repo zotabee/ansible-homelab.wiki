@@ -262,6 +262,7 @@ These commands are for rasdaemon 0.8, the version in Debian 13 and Ubuntu 26.04.
 memtester runs inside Linux, so it only tests memory that is free: leave room for the OS. It's a good complement to the ECC counters, not a full replacement for a boot-time memory test (some providers offer a memtest86+ boot in their rescue menu).
 
 ```bash
+tmux new -s accept                             # or reattach: tmux attach -t accept (then set R again, see step 1)
 free -g                                        # note the "available" column
 memtester 28G 1 | tee "$R/memtester.txt"       # replace 28G with ~90 % of "available"; "1" = one loop
 ```
@@ -276,6 +277,7 @@ memtester 28G 1 | tee "$R/memtester.txt"       # replace 28G with ~90 % of "avai
 Puts every core under full load while you watch the temperatures. It catches a bad cooler, a fan that doesn't spin up, or a CPU that throttles.
 
 ```bash
+tmux new -s accept                             # or reattach: tmux attach -t accept (then set R again, see step 1)
 sensors | tee sensors-idle.txt
 stress-ng --cpu 0 --cpu-method matrixprod --timeout 30m --metrics-brief | tee "$R/stress-ng.txt" &
 sleep 1500; sensors | tee sensors-load.txt     # temperatures after ~25 minutes of load
@@ -415,10 +417,11 @@ Run this **after** step 13 (the layout the server will really use), and **before
 Takes about 5 to 15 minutes.
 
 ```bash
+tmux new -s accept                              # or reattach: tmux attach -t accept (then set R again, see step 1)
 df -h /srv/data                                 # replace with a mount on the array, well over 2 GiB free
 mkdir -p /srv/data/yabs-run && cd /srv/data/yabs-run
 curl -fsSL -o yabs.sh https://raw.githubusercontent.com/masonr/yet-another-bench-script/master/yabs.sh
-bash yabs.sh -g -n -r | tee "$R/yabs.txt"            # inside the tmux session from step 1
+bash yabs.sh -g -n -r | tee "$R/yabs.txt"
 ```
 
 - `-g`: no Geekbench (it uploads and publishes results).
