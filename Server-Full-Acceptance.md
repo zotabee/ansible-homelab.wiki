@@ -19,7 +19,7 @@ Most steps take minutes. A few steps take hours or days, and their duration depe
 | **Checks** | Inventory, disk controller, SMART, software RAID, network card, kernel log, ECC counters, per-disk read speed, verdict | Minutes (a bit more per extra disk) |
 | **CPU load test** (optional) | stress-ng (step 9.3) | 30 min |
 | **RAM test** (optional) | memtester (step 9.2) | Grows with RAM size, see step 9.2 |
-| **Benchmark** | YABS (step 14) | 5 to 15 min, depends on the disks and the network |
+| **Benchmark** | YABS (step 14) | 10 to 20 min, depends on the disks and the network |
 | **Surface scan** | SMART long self-test (step 12.2) | Hours: **1 pass** over each disk, see below |
 | **Burn-in** (optional, destructive) | badblocks or fio write + verify (step 11) | Hours to days: **2 passes per pattern**, see below |
 
@@ -68,7 +68,7 @@ Older or slower disks (5400 rpm, SMR) take longer; treat these as minimums.
 
 ## 1. Before you start
 
-- **The long steps run inside tmux.** memtester, stress-ng and the burn-in take from half an hour to days. If the SSH session drops outside tmux, the test stops and can leave large temp files behind. Their blocks start tmux themselves on their last line, so each block can still be pasted whole; reattach later with `tmux attach -t <name>` (the name is in the block). Everything else, YABS included (5 to 15 minutes), runs without tmux: if SSH drops, run it again.
+- **The long steps run inside tmux.** memtester, stress-ng and the burn-in take from half an hour to days. If the SSH session drops outside tmux, the test stops and can leave large temp files behind. Their blocks start tmux themselves on their last line, so each block can still be pasted whole; reattach later with `tmux attach -t <name>` (the name is in the block). Everything else, YABS included (10 to 20 minutes), runs without tmux: if SSH drops, run it again.
   ```bash
   apt-get install -y --no-install-recommends tmux
   ```
@@ -415,18 +415,45 @@ dumpe2fs -h "$(findmnt -no SOURCE /)" 2>/dev/null | grep -E 'Filesystem features
 
 Run this **after** step 13 (the layout the server will really use), and **before** copying any data.
 
-Takes about 5 to 15 minutes.
+Takes about 10 to 20 minutes.
 
 ```bash
 df -h /srv/data                                 # replace with a mount on the array, well over 2 GiB free
 mkdir -p /srv/data/yabs-run && cd /srv/data/yabs-run
 curl -fsSL -o yabs.sh https://raw.githubusercontent.com/masonr/yet-another-bench-script/master/yabs.sh
-bash yabs.sh -g -n -r | tee "$R/yabs.txt"            # keep SSH open meanwhile; if it drops, run these lines again
+# iperf3 servers, one per line: host:ports:operator:location:IPv4 (from github.com/R0GGER/public-iperf3-servers)
+EU=(
+  'iperf-ams-nl.eranium.net:5201-5210:Eranium:Amsterdam NL (100G):IPv4'
+  'speedtest.ams1.nl.leaseweb.net:5201-5210:Leaseweb:Amsterdam NL (10G):IPv4'
+  'speedtest.ams2.nl.leaseweb.net:5201-5210:Leaseweb:Amsterdam NL (10G):IPv4'
+  'ping-ams1.online.net:5201-5209:Scaleway:Amsterdam NL (10G):IPv4'
+  'speedtest.fra1.de.leaseweb.net:5201-5210:Leaseweb:Frankfurt DE (10G):IPv4'
+  'fra.speedtest.clouvider.net:5200-5209:Clouvider:Frankfurt DE (10G):IPv4'
+  'iperf.online.net:5200-5209:Scaleway:Paris FR (100G):IPv4'
+  'ping.online.net:5200-5209:Scaleway:Vitry-sur-Seine FR (100G):IPv4'
+  'lil1-rbx.speedtest.network.ovh.net:5201-5210:OVH:Roubaix FR (20G):IPv4'
+  'lil2-gra.speedtest.network.ovh.net:5201-5210:OVH:Gravelines FR (4G):IPv4'
+  'sxb1-sbg.speedtest.network.ovh.net:5201-5210:OVH:Strasbourg FR (4G):IPv4'
+  'par3-cch.speedtest.network.ovh.net:5201-5210:OVH:Paris AZ1 FR (2G):IPv4'
+  'par3-ieb.speedtest.network.ovh.net:5201-5210:OVH:Paris AZ2 FR (2G):IPv4'
+  'par3-mr9.speedtest.network.ovh.net:5201-5210:OVH:Paris AZ3 FR (2G):IPv4'
+  'speedtest.init7.net:5201-5204:Init7:Winterthur CH (20G):IPv4'
+  'speedtest.iway.ch:5201-5201:iWay:Zurich CH (10G):IPv4'
+  't5.cscs.ch:5201-5203:CSCS:Zurich CH (100G):IPv4'
+  'lon.speedtest.clouvider.net:5200-5209:Clouvider:London UK (10G):IPv4'
+  'speedtest.lon1.uk.leaseweb.net:5202-5210:Leaseweb:London UK (10G):IPv4'
+  'speedtest.lon12.uk.leaseweb.net:5201-5210:Leaseweb:London UK (10G):IPv4'
+  'lon1-eri.speedtest.network.ovh.net:5201-5210:OVH:Erith UK (5G):IPv4'
+)
+bash yabs.sh -g -n -p "$(IFS=,; echo "${EU[*]}")" | tee "$R/yabs.txt"   # keep SSH open meanwhile; if it drops, run these lines again
+# Hetzner has no public iperf3 servers, only test files: download speed over one connection, 1 GB per region (seconds each)
+for h in fsn1 nbg1 hel1; do printf 'Hetzner %s: ' $h; curl -s -o /dev/null -w '%{speed_download}\n' https://$h-speed.hetzner.com/1GB.bin | awk '{printf "%.2f Gbit/s download\n", $1*8/1e9}'; done | tee -a "$R/yabs.txt"
 ```
 
 - `-g`: no Geekbench (it uploads and publishes results).
 - `-n`: no IP lookups (otherwise your IP is sent over plain HTTP to ip-api.com and ip6.me).
-- `-r`: reduced network test (fewer iperf3 servers).
+- `-p`: our own iperf3 servers instead of YABS's world list: public servers in NL, DE, FR, CH and UK, including OVH (France and London, from OVH's own list at proof.ovh.net), Leaseweb Europe and Scaleway; the rest come from the [public iperf3 server list](https://github.com/R0GGER/public-iperf3-servers). OVH's test links are 2 to 20G, so they cap below that. If one disappears, pick another there (it needs a port range). For YABS's own list, drop the `EU=(…)` lines and the `-p …` part.
+- Hetzner has no public iperf3 servers, so the last line downloads its 1 GB test files from Falkenstein, Nuremberg and Helsinki instead: download only, over one connection.
 - It uses Debian's fio and iperf3 from step 2. The iperf3 test servers see your IP and the test traffic. Even with `-n`, YABS also pings `ipv4.google.com` and `ipv6.google.com` to detect IPv4/IPv6 (and, if ping is blocked, fetches `icanhazip.com` over plain HTTP); nothing else leaves the server.
 
 **Check:**
@@ -435,7 +462,7 @@ bash yabs.sh -g -n -r | tee "$R/yabs.txt"            # keep SSH open meanwhile; 
   - RAID1: about one disk for writes; reads can go higher, up to N times.
   - RAID10: about N/2 times one disk for writes, up to N times for reads.
   - RAID5 / RAID6: reads up to N-1 / N-2 times one disk; writes clearly lower, because every write also updates parity.
-- Network: with `-r`, YABS only tests London, New York and Singapore. On a 10 Gbit port, expect several Gbit/s to the closest of them; the distant ones always show less because of latency. One low result alone isn't conclusive; consistently low results to the closest server are.
+- Network: Leaseweb Amsterdam is in the same provider network as a Leaseweb-hosted server, so on a 10 Gbit port it should come close to 10 Gbit/s: that's the port itself. The others show real routes: several Gbit/s is good; farther ones show less because of latency. One low result alone isn't conclusive; consistently low results to the closest server are.
 
 ## 15. Verdict checklist
 
