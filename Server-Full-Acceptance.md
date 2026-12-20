@@ -19,7 +19,7 @@ Most steps take minutes. A few steps take hours or days, and their duration depe
 | **Checks** | Inventory, disk controller, SMART, software RAID, network card, kernel log, ECC counters, per-disk read speed, verdict | Minutes (a bit more per extra disk) |
 | **CPU load test** (optional) | stress-ng (step 9.3) | 30 min |
 | **RAM test** (optional) | memtester (step 9.2) | Grows with RAM size, see step 9.2 |
-| **Benchmark** | YABS (step 14) | 10 to 20 min, depends on the disks and the network |
+| **Benchmark** | YABS + sequential fio (step 14) | 10 to 20 min (YABS, depends on the disks and the network) + about 1 min (fio) |
 | **Surface scan** | SMART long self-test (step 12.2) | Hours: **1 pass** over each disk, see below |
 | **Burn-in** (optional, destructive) | badblocks or fio write + verify (step 11) | Hours to days: **2 passes per pattern**, see below |
 
@@ -445,13 +445,14 @@ EU=(
   'speedtest.lon12.uk.leaseweb.net:5201-5210:Leaseweb:London UK (10G):IPv4'
   'lon1-eri.speedtest.network.ovh.net:5201-5210:OVH:Erith UK (5G):IPv4'
 )
-bash yabs.sh -g -n -p "$(IFS=,; echo "${EU[*]}")" | tee "$R/yabs.txt"   # keep SSH open meanwhile; if it drops, run these lines again
+bash yabs.sh -g -n -w "$R/yabs.json" -p "$(IFS=,; echo "${EU[*]}")" | tee "$R/yabs.txt"   # keep SSH open meanwhile; if it drops, run these lines again
 # Hetzner has no public iperf3 servers, only test files: download speed over one connection, 1 GB per region (seconds each)
 for h in fsn1 nbg1 hel1; do printf 'Hetzner %s: ' $h; curl -s -o /dev/null -w '%{speed_download}\n' https://$h-speed.hetzner.com/1GB.bin | awk '{printf "%.2f Gbit/s download\n", $1*8/1e9}'; done | tee -a "$R/yabs.txt"
 ```
 
 - `-g`: no Geekbench (it uploads and publishes results).
 - `-n`: no IP lookups (otherwise your IP is sent over plain HTTP to ip-api.com and ip6.me).
+- `-w`: also saves the results as JSON in `$R/yabs.json`, on the server only (nothing is uploaded; uploading would be `-s`). Handy to compare servers or runs field by field.
 - `-p`: our own iperf3 servers instead of YABS's world list: public servers in NL, DE, FR, CH and UK, including OVH (France and London, from OVH's own list at proof.ovh.net), Leaseweb Europe and Scaleway; the rest come from the [public iperf3 server list](https://github.com/R0GGER/public-iperf3-servers). OVH's test links are 2 to 20G, so they cap below that. If one disappears, pick another there (it needs a port range). For YABS's own list, drop the `EU=(…)` lines and the `-p …` part.
 - Hetzner has no public iperf3 servers, so the last line downloads its 1 GB test files from Falkenstein, Nuremberg and Helsinki instead: download only, over one connection.
 - It uses Debian's fio and iperf3 from step 2. The iperf3 test servers see your IP and the test traffic. Even with `-n`, YABS also pings `ipv4.google.com` and `ipv6.google.com` to detect IPv4/IPv6 (and, if ping is blocked, fetches `icanhazip.com` over plain HTTP); nothing else leaves the server.
@@ -463,6 +464,24 @@ for h in fsn1 nbg1 hel1; do printf 'Hetzner %s: ' $h; curl -s -o /dev/null -w '%
   - RAID10: about N/2 times one disk for writes, up to N times for reads.
   - RAID5 / RAID6: reads up to N-1 / N-2 times one disk; writes clearly lower, because every write also updates parity.
 - Network: Leaseweb Amsterdam is in the same provider network as a Leaseweb-hosted server, so on a 10 Gbit port it should come close to 10 Gbit/s: that's the port itself. The others show real routes: several Gbit/s is good; farther ones show less because of latency. One low result alone isn't conclusive; consistently low results to the closest server are.
+
+### Sequential speed of the array (plain fio, about 1 minute)
+
+YABS only measures random mixed reads and writes. This measures what large files see (copies, downloads, seeding): 1M blocks written, then read back, on the array itself. Same tool as step 10 (Debian's fio), no third-party script.
+
+```bash
+df -h /srv/data                                 # replace with a mount on the array, well over 16 GiB free
+# write 16 GiB sequentially, then read it back; direct=1 bypasses the page cache, so RAM doesn't inflate the result
+fio --name=seq-write --filename=/srv/data/fio-seq.test --rw=write --bs=1M --size=16G --direct=1 --ioengine=libaio --iodepth=16 --end_fsync=1  | tee "$R/seq-array.txt"
+fio --name=seq-read  --filename=/srv/data/fio-seq.test --rw=read  --bs=1M --size=16G --direct=1 --ioengine=libaio --iodepth=16 --readonly    | tee -a "$R/seq-array.txt"
+rm -f /srv/data/fio-seq.test                    # if SSH dropped before this line, delete the file by hand
+grep -E '^ *(READ|WRITE):' "$R/seq-array.txt"
+```
+
+**Check:**
+- Compare with one disk's speed from step 10 (N = number of disks), as for the 1M YABS results above: RAID0 about N times one disk, RAID1 about one disk for writes, RAID10 about N/2 for writes and up to N for reads.
+- The file sits at the start of an empty array, the fastest part of hard disks: this is the best case. Once the array fills up, sequential speed drops toward roughly half on the inner tracks.
+- Write clearly below read on RAID0 or RAID1 points to a disk with its write cache off (step 5) or a slow member: rerun step 10 to find it.
 
 ## 15. Verdict checklist
 
@@ -488,6 +507,7 @@ for h in fsn1 nbg1 hel1; do printf 'Hetzner %s: ' $h; curl -s -o /dev/null -w '%
 | SMART long self-test | Completed without error | 12.2 |
 | Final layout | Planned levels, filesystems, features (for example `reflink=1`) and mount options | 13 |
 | Array and network benchmark | plausible for the hardware | 14 |
+| Array sequential speed | about what the RAID level gives from one disk's speed | 14 |
 
 **All pass:** install the server. **Any fail on 5, 8, 9, 11 or 12:** open a ticket with the files from `$R` attached and ask for the part (disk, cable/port, memory module) to be replaced before installing anything. **A fail on 13:** fix the layout yourself before copying data.
 
@@ -510,6 +530,7 @@ systemctl restart smartd
 
 ```bash
 rm -rf /root/sick /srv/data/yabs-run /srv/yabs-run
+rm -f /srv/data/fio-seq.test
 ```
 
 Optional: remove the test tools. Do this only for tools this procedure installed, not for tools the server already had (on a server in use, something may need them). First check when apt installed each one:
@@ -523,6 +544,13 @@ Purge only the tools whose date is the day you ran step 2 (drop the others from 
 
 ```bash
 apt-get purge fio iperf3 lshw nvme-cli jq lm-sensors memtester stress-ng && apt-get autoremove --purge
+```
+
+Two leftovers that `apt-get purge` doesn't remove, only if nvme-cli was in the purge line:
+
+```bash
+rm -rf /etc/nvme                                                        # hostnqn/hostid written by nvme-cli
+getent passwd uuidd >/dev/null && userdel uuidd; getent group uuidd >/dev/null && groupdel uuidd   # system user of uuid-runtime, pulled in with nvme-cli
 ```
 
 Copy `$R` (`/root/acceptance/<hostname>-<date>`) to your PC before reinstalling or wiping the server: it's the server's health baseline for later comparisons.

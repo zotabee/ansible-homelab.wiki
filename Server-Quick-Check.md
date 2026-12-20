@@ -32,7 +32,7 @@ ras-mc-ctl --status; ras-mc-ctl --error-count
 
 # YABS (third-party script): disk speed (fio) + network speed (iperf3), 10 to 20 minutes
 # writes ~2 GB of test files in the current directory: run it from a directory on the disk/array to test
-# -g: no Geekbench (it uploads results) · -n: no IP lookups · -p: our own iperf3 servers (Europe) instead of YABS's world list
+# -g: no Geekbench (it uploads results) · -n: no IP lookups · -w: also save JSON results locally (no upload) · -p: our own iperf3 servers (Europe) instead of YABS's world list
 # keep the SSH session open meanwhile; if it drops, delete /srv/yabs-run and run these lines again
 mkdir -p /srv/yabs-run && cd /srv/yabs-run
 curl -fsSL -o yabs.sh https://raw.githubusercontent.com/masonr/yet-another-bench-script/master/yabs.sh
@@ -60,7 +60,7 @@ EU=(
   'speedtest.lon12.uk.leaseweb.net:5201-5210:Leaseweb:London UK (10G):IPv4'
   'lon1-eri.speedtest.network.ovh.net:5201-5210:OVH:Erith UK (5G):IPv4'
 )
-bash yabs.sh -g -n -p "$(IFS=,; echo "${EU[*]}")" | tee /root/yabs-report.txt
+bash yabs.sh -g -n -w /root/yabs-report.json -p "$(IFS=,; echo "${EU[*]}")" | tee /root/yabs-report.txt
 
 # Hetzner has no public iperf3 servers, only test files: download speed over one connection, 1 GB per region (seconds each)
 for h in fsn1 nbg1 hel1; do printf 'Hetzner %s: ' $h; curl -s -o /dev/null -w '%{speed_download}\n' https://$h-speed.hetzner.com/1GB.bin | awk '{printf "%.2f Gbit/s download\n", $1*8/1e9}'; done | tee -a /root/yabs-report.txt
@@ -84,7 +84,7 @@ The quick check doesn't scan the whole disk surface. For that, use the long self
 
 ## Cleanup (if you stop here)
 
-Removes what the quick check created and keeps the two reports (`/root/sick-report.txt`, `/root/yabs-report.txt`).
+Removes what the quick check created and keeps the reports (`/root/sick-report.txt`, `/root/yabs-report.txt`, `/root/yabs-report.json`).
 
 ```bash
 cd /root && rm -rf /root/sick /srv/yabs-run
@@ -103,6 +103,13 @@ Purge only the tools whose date is the day you ran the quick check (drop the oth
 apt-get purge fio iperf3 lshw nvme-cli jq lm-sensors && apt-get autoremove --purge
 ```
 
-Copy both reports to your PC: they're the server's first health and speed baseline.
+Two leftovers that `apt-get purge` doesn't remove, only if nvme-cli was in the purge line:
+
+```bash
+rm -rf /etc/nvme                                                        # hostnqn/hostid written by nvme-cli
+getent passwd uuidd >/dev/null && userdel uuidd; getent group uuidd >/dev/null && groupdel uuidd   # system user of uuid-runtime, pulled in with nvme-cli
+```
+
+Copy the reports to your PC: they're the server's first health and speed baseline.
 
 If you continue with the [full acceptance procedure](Server-Full-Acceptance), skip this cleanup.
