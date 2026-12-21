@@ -31,12 +31,12 @@ apt-get install -y --no-install-recommends rasdaemon && systemctl enable --now r
 ras-mc-ctl --status; ras-mc-ctl --error-count
 
 # YABS (third-party script): disk speed (fio) + network speed (iperf3), 10 to 20 minutes
-# writes ~2 GB of test files in the current directory, so it runs in DATA/yabs-run: DATA = where your data lives on the disk/array to test
-# (default /data; on a fresh install it may not exist yet, mkdir creates it; change DATA if your array is mounted elsewhere)
+# writes ~2 GB of test files in the current directory, so it runs in a scratch folder: SCRATCH must sit on the disks/array to test, never inside your data
+# (default /var/tmp/acceptance-test, on /; change SCRATCH if your array is mounted elsewhere)
 # -g: no Geekbench (it uploads results) · -n: no IP lookups · -w: also save JSON results locally (no upload) · -p: our own iperf3 servers (Europe) instead of YABS's world list
-# keep the SSH session open meanwhile; if it drops, delete /data/yabs-run and run these lines again from the DATA line
-DATA=/data
-mkdir -p "${DATA:?}/yabs-run" && cd "${DATA:?}/yabs-run"
+# keep the SSH session open meanwhile; if it drops, delete /var/tmp/acceptance-test/yabs-run and run these lines again from the SCRATCH line
+SCRATCH=/var/tmp/acceptance-test
+mkdir -p "${SCRATCH:?}/yabs-run" && cd "${SCRATCH:?}/yabs-run"
 curl -fsSL -o yabs.sh https://raw.githubusercontent.com/masonr/yet-another-bench-script/master/yabs.sh
 # iperf3 servers, one per line: host:ports:operator:location:IPv4 (from github.com/R0GGER/public-iperf3-servers)
 EU=(
@@ -89,8 +89,8 @@ The quick check doesn't scan the whole disk surface. For that, use the long self
 Removes what the quick check created and keeps the reports (`/root/sick-report.txt`, `/root/yabs-report.txt`, `/root/yabs-report.json`).
 
 ```bash
-cd /root && rm -rf /root/sick /srv/yabs-run "${DATA:?run the DATA line from the YABS part first}/yabs-run"
-rmdir "$DATA" 2>/dev/null   # removes DATA only if it is empty, i.e. was created just for YABS
+cd /root && rm -rf /root/sick /srv/yabs-run "${SCRATCH:?run the SCRATCH line from the YABS part first}/yabs-run"
+rmdir "$SCRATCH" 2>/dev/null   # the scratch folder itself, once empty
 ```
 
 Optional: remove the test tools. Do this only for tools the quick check installed, not for tools the server already had (on a server in use, something may need them). First check when apt installed each one:

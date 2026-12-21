@@ -76,9 +76,9 @@ Older or slower disks (5400 rpm, SMR) take longer; treat these as minimums.
 - **Keep every output.** Create one folder per server and save each result there. It's your evidence if you need to ask the provider for a disk swap.
   ```bash
   R=/root/acceptance/$(hostname)-$(date +%F); mkdir -p "$R"; cd "$R"
-  DATA=/data                                      # where your data lives on the array (steps 13, 14, 17); change it if yours is elsewhere
+  SCRATCH=/var/tmp/acceptance-test                # scratch folder for the speed tests (steps 14, 17): on the disks/array to test, never inside your data
   ```
-  (`R` and `DATA` are lost when the shell closes; run both lines again in a new shell.)
+  (`R` and `SCRATCH` are lost when the shell closes; run both lines again in a new shell.)
 - **Write down the order:** CPU model, RAM size, number and size of disks, port speed. You'll compare against it in step 3.
 - **Know where the OS lives.** Most providers install the OS on one of the disks or on an array over all of them. The destructive test in step 11 is only possible on disks that don't hold the OS. If the OS sits on every disk, run the burn-in from the provider's rescue system and reinstall afterwards: see the [appendix](#18-appendix-running-the-checks-from-a-rescue-system).
 - **Suggested order when you plan a reinstall anyway** (for example to choose your own partitions or filesystem): steps 2 to 10 on the delivered OS, then steps 11 and 12 from the rescue system, then the reinstall, then steps 13 to 16 on the final layout.
@@ -399,9 +399,8 @@ for md in /dev/md?*; do mdadm --detail $md | grep -E '^/dev|Raid Level|Array Siz
 Then per filesystem type:
 
 ```bash
-# XFS: features, including reflink
-mkdir -p "${DATA:?}"                                     # DATA from step 1; if the data sits on / it's a plain folder that may not exist yet
-xfs_info "$(findmnt -no TARGET -T "$DATA")" | tee -a "$R/layout.txt"   # the XFS filesystem that holds DATA
+# XFS: features of every XFS filesystem, including reflink
+for m in $(findmnt -rn -t xfs -o TARGET); do echo "== $m"; xfs_info "$m"; done | tee -a "$R/layout.txt"
 # ext4: features
 dumpe2fs -h "$(findmnt -no SOURCE /)" 2>/dev/null | grep -E 'Filesystem features|Block size|Filesystem state' | tee -a "$R/layout.txt"
 ```
@@ -420,8 +419,8 @@ Run this **after** step 13 (the layout the server will really use), and **before
 Takes about 10 to 20 minutes.
 
 ```bash
-df -h "$DATA"                                   # DATA from step 1: on the array, well over 2 GiB free
-mkdir -p "${DATA:?}/yabs-run" && cd "${DATA:?}/yabs-run"
+mkdir -p "${SCRATCH:?}/yabs-run" && cd "${SCRATCH:?}/yabs-run"
+df -h .                                         # SCRATCH from step 1: on the array, well over 2 GiB free
 curl -fsSL -o yabs.sh https://raw.githubusercontent.com/masonr/yet-another-bench-script/master/yabs.sh
 # iperf3 servers, one per line: host:ports:operator:location:IPv4 (from github.com/R0GGER/public-iperf3-servers)
 EU=(
@@ -472,11 +471,11 @@ for h in fsn1 nbg1 hel1; do printf 'Hetzner %s: ' $h; curl -s -o /dev/null -w '%
 YABS only measures random mixed reads and writes. This measures what large files see (copies, downloads, seeding): 1M blocks written, then read back, on the array itself. Same tool as step 10 (Debian's fio), no third-party script.
 
 ```bash
-df -h "$DATA"                                   # DATA from step 1: on the array, well over 16 GiB free
+mkdir -p "${SCRATCH:?}" && df -h "$SCRATCH"     # SCRATCH from step 1: on the array, well over 16 GiB free
 # write 16 GiB sequentially, then read it back; direct=1 bypasses the page cache, so RAM doesn't inflate the result
-fio --name=seq-write --filename="${DATA:?}/fio-seq.test" --rw=write --bs=1M --size=16G --direct=1 --ioengine=libaio --iodepth=16 --end_fsync=1  | tee "$R/seq-array.txt"
-fio --name=seq-read  --filename="${DATA:?}/fio-seq.test" --rw=read  --bs=1M --size=16G --direct=1 --ioengine=libaio --iodepth=16 --readonly    | tee -a "$R/seq-array.txt"
-rm -f "${DATA:?}/fio-seq.test"                  # if SSH dropped before this line, delete the file by hand
+fio --name=seq-write --filename="${SCRATCH:?}/fio-seq.test" --rw=write --bs=1M --size=16G --direct=1 --ioengine=libaio --iodepth=16 --end_fsync=1  | tee "$R/seq-array.txt"
+fio --name=seq-read  --filename="${SCRATCH:?}/fio-seq.test" --rw=read  --bs=1M --size=16G --direct=1 --ioengine=libaio --iodepth=16 --readonly    | tee -a "$R/seq-array.txt"
+rm -f "${SCRATCH:?}/fio-seq.test"               # if SSH dropped before this line, delete the file by hand
 grep -E '^ *(READ|WRITE):' "$R/seq-array.txt"
 ```
 
@@ -531,8 +530,9 @@ systemctl restart smartd
 ## 17. Cleanup
 
 ```bash
-rm -rf /root/sick /srv/yabs-run "${DATA:?run the DATA line from step 1 first}/yabs-run"
-rm -f "${DATA:?run the DATA line from step 1 first}/fio-seq.test"
+rm -rf /root/sick /srv/yabs-run "${SCRATCH:?run the SCRATCH line from step 1 first}/yabs-run"
+rm -f "${SCRATCH:?run the SCRATCH line from step 1 first}/fio-seq.test"
+rmdir "$SCRATCH" 2>/dev/null                    # the scratch folder itself, once empty
 ```
 
 Optional: remove the test tools. Do this only for tools this procedure installed, not for tools the server already had (on a server in use, something may need them). First check when apt installed each one:
