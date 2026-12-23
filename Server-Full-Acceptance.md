@@ -129,7 +129,7 @@ lspci | grep -iE 'ethernet|raid|sas|sata|nvme'        | tee pci.txt
 
 ### Full report with SICK (read-only, no network)
 
-SICK collects all of the above plus SMART, RAID members (including disks behind MegaRAID/PERC, HP Smart Array, 3ware, Areca), NIC link speed and a health summary in one report. Takes about a minute.
+SICK collects most of the above (not the ECC type, the running memory speed or the memory slots) plus SMART, RAID members (including disks behind MegaRAID/PERC, but not behind HP Smart Array, 3ware or Areca controllers), NIC link speed and a health summary in one report. Takes about a minute.
 
 ```bash
 git clone --depth 1 https://github.com/Yuri-NagaSaki/SICK /root/sick
@@ -230,7 +230,7 @@ dmesg -T | grep -iE 'ata[0-9]+.*(error|failed|exception|hard resetting|frozen)|i
 # negotiated SATA link speed per port, as the kernel saw it at boot
 dmesg -T | grep -E 'SATA link up' | tee sata-links.txt
 # hardware errors: memory (EDAC), machine checks (MCE), CPU throttling
-dmesg -T | grep -iE 'EDAC|mce|machine check|hardware error|clock throttled' | tee kernel-hw-errors.txt
+dmesg -T | grep -iE 'EDAC|mce|machine check|hardware error|clock (is )?throttled' | tee kernel-hw-errors.txt
 ```
 
 **Check:**
@@ -281,7 +281,7 @@ Puts every core under full load while you watch the temperatures. It catches a b
 apt-get install -y --no-install-recommends tmux stress-ng lm-sensors   # already there if you ran steps 1 and 2
 # all in its own tmux session (reattach: tmux attach -t stress); about 30 minutes; press Enter at the end to close it
 # order: idle temperatures, 30 min full load, temperatures after ~25 min, then the kernel log check
-tmux new -s stress "sensors | tee $R/sensors-idle.txt; stress-ng --cpu 0 --cpu-method matrixprod --timeout 30m --metrics-brief | tee $R/stress-ng.txt & sleep 1500; sensors | tee $R/sensors-load.txt; wait; dmesg -T | grep -iE 'clock throttled|mce|machine check|hardware error'; echo; echo 'Done: press Enter to close'; read _"
+tmux new -s stress "sensors | tee $R/sensors-idle.txt; stress-ng --cpu 0 --cpu-method matrixprod --timeout 30m --metrics-brief | tee $R/stress-ng.txt & sleep 1500; sensors | tee $R/sensors-load.txt; wait; dmesg -T | grep -iE 'clock (is )?throttled|mce|machine check|hardware error'; echo; echo 'Done: press Enter to close'; read _"
 ```
 
 **Check:** stress-ng finishes without errors, CPU temperatures under load stay well below the `crit` value `sensors` prints (for most server CPUs, under ~85 °C), and the last command prints nothing new (no throttling, no machine checks).
