@@ -31,7 +31,7 @@ apt-get install -y --no-install-recommends rasdaemon && systemctl enable --now r
 ras-mc-ctl --status; ras-mc-ctl --error-count
 
 # YABS (third-party script): disk speed (fio) + network speed (iperf3), 10 to 20 minutes
-# writes ~2 GB of test files in the current directory, so it runs in a scratch folder: SCRATCH must sit on the disks/array to test, never inside your data
+# writes ~2 GB of test files in the current directory (needs 3 GB free, otherwise it skips the disk test), so it runs in a scratch folder: SCRATCH must sit on the disks/array to test, never inside your data
 # (default /var/tmp/acceptance-test, on /; change SCRATCH if your array is mounted elsewhere)
 # -g: no Geekbench (it uploads results) · -n: no IP lookups · -w: also save JSON results locally (no upload) · -p: our own iperf3 servers (Europe) instead of YABS's world list
 # keep the SSH session open meanwhile; if it drops, delete /var/tmp/acceptance-test/yabs-run and run these lines again from the SCRATCH line

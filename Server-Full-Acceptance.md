@@ -420,7 +420,7 @@ Takes about 10 to 20 minutes.
 
 ```bash
 mkdir -p "${SCRATCH:?}/yabs-run" && cd "${SCRATCH:?}/yabs-run"
-df -h .                                         # SCRATCH from step 1: on the array, well over 2 GiB free
+df -h .                                         # SCRATCH from step 1: on the array, at least 3 GiB free (with less, YABS skips the disk test)
 curl -fsSL -o yabs.sh https://raw.githubusercontent.com/masonr/yet-another-bench-script/master/yabs.sh
 # iperf3 servers, one per line: host:ports:operator:location:IPv4 (from github.com/R0GGER/public-iperf3-servers)
 EU=(
@@ -456,7 +456,7 @@ for h in fsn1 nbg1 hel1; do printf 'Hetzner %s: ' $h; curl -s -o /dev/null -w '%
 - `-w`: also saves the results as JSON in `$R/yabs.json`, on the server only (nothing is uploaded; uploading would be `-s`). Handy to compare servers or runs field by field.
 - `-p`: our own iperf3 servers instead of YABS's world list: public servers in NL, DE, FR, CH and UK, including OVH (France and London, from OVH's own list at proof.ovh.net), Leaseweb Europe and Scaleway; the rest come from the [public iperf3 server list](https://github.com/R0GGER/public-iperf3-servers). OVH's test links are 2 to 20G, so they cap below that. If one disappears, pick another there (it needs a port range). For YABS's own list, drop the `EU=(…)` lines and the `-p …` part.
 - Hetzner has no public iperf3 servers, so the last line downloads its 1 GB test files from Falkenstein, Nuremberg and Helsinki instead: download only, over one connection.
-- It uses Debian's fio and iperf3 from step 2. The iperf3 test servers see your IP and the test traffic. Even with `-n`, YABS also pings `ipv4.google.com` and `ipv6.google.com` to detect IPv4/IPv6 (and, if ping is blocked, fetches `icanhazip.com` over plain HTTP); nothing else leaves the server.
+- It uses Debian's fio and iperf3 from step 2. The iperf3 test servers see your IP and the test traffic. Even with `-n`, YABS also pings `ipv4.google.com` and `ipv6.google.com` to detect IPv4/IPv6 (and, if ping is blocked, fetches `icanhazip.com` over plain HTTP), and reads its own release list from GitHub over HTTPS; nothing else leaves the server.
 
 **Check:**
 - Disk: compare the 1M block results with one disk's speed from step 10 (N = number of disks in the array). Roughly, minus some overhead:
