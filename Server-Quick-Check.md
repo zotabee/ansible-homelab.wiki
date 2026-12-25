@@ -34,7 +34,7 @@ ras-mc-ctl --status; ras-mc-ctl --error-count
 # writes ~2 GB of test files in the current directory (needs 3 GB free, otherwise it skips the disk test), so it runs in a scratch folder: SCRATCH must sit on the disks/array to test, never inside your data
 # (default /var/tmp/acceptance-test, on /; change SCRATCH if your array is mounted elsewhere)
 # -g: no Geekbench (it uploads results) · -n: no IP lookups · -w: also save JSON results locally (no upload) · -p: our own iperf3 servers (Europe) instead of YABS's world list
-# keep the SSH session open meanwhile; if it drops, delete /var/tmp/acceptance-test/yabs-run and run these lines again from the SCRATCH line
+# keep the SSH session open meanwhile; if it drops, run these lines again from the SCRATCH line
 SCRATCH=/var/tmp/acceptance-test
 mkdir -p "${SCRATCH:?}/yabs-run" && cd "${SCRATCH:?}/yabs-run"
 curl -fsSL -o yabs.sh https://raw.githubusercontent.com/masonr/yet-another-bench-script/master/yabs.sh
@@ -71,7 +71,7 @@ for h in fsn1 nbg1 hel1; do printf 'Hetzner %s: ' $h; curl -s -o /dev/null -w '%
 Notes:
 - `--color` keeps SICK's colors although its output goes through `tee` (without it, SICK turns colors off when it doesn't write straight to a terminal). The saved report then holds color codes: view it with `less -R /root/sick-report.txt` or `cat`, not a text editor.
 - SICK's section frames have a fixed width and wider tables stick out of them: that's SICK's layout, not a terminal or locale problem.
-- YABS network servers: public iperf3 servers in NL, DE, FR, CH and UK (every OVH location in France plus London, Leaseweb Europe and Scaleway included; Hetzner gets a download test from its test files in a separate line; OVH lists its servers at proof.ovh.net, and their links are 2 to 20G, so they cap below that). Leaseweb Amsterdam sits in the same provider network as a Leaseweb-hosted server, so it shows what the port itself can do; the others show real routes. They are shared: `busy` or one low result means run it again later. If a server disappears, pick another from the [list](https://github.com/R0GGER/public-iperf3-servers) (needs a port range). For YABS's own world list instead, drop the `EU=(…)` lines and the `-p …` part.
+- YABS network servers: public iperf3 servers in NL, DE, FR, CH and UK (every OVH location in France plus London, Leaseweb Europe and Scaleway included; Hetzner gets a download test from its test files in a separate line; OVH lists its servers at proof.ovh.net, and their links are 2 to 20G, so they cap below that). Leaseweb Amsterdam sits in the same provider network as a Leaseweb-hosted server, so it shows what the port itself can do; the others show real routes. They are shared: `busy` or one low result means run it again later. If a server disappears, pick another from the [list](https://github.com/R0GGER/public-iperf3-servers) (a single port or a port range). For YABS's own world list instead, drop the `EU=(…)` lines and the `-p …` part.
 
 Pass:
 - CPU, RAM, disks and port speed match the order.
